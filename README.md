@@ -489,19 +489,19 @@ A aplicação fica disponível em `http://127.0.0.1:8000`.
 
 ## 12. Checklist de implementação
 
-- [ ] `composer.json` e configuração do Laravel
-- [ ] Migrations: `contratantes`, `categorias`, `produtos`, `servicos`, `agendamentos` e tabelas pivô
-- [ ] Models com `$fillable`, `$casts` e relacionamentos Eloquent
-- [ ] `StatusAgendamento` em `app/Enums` e `CpfCnpjValido` em `app/Rules`
-- [ ] FormRequests de contratantes, produtos, serviços e agendamentos
-- [ ] Resource controllers com os sete métodos
-- [ ] CRUD completo de contratantes
-- [ ] Catálogo com filtro por categoria e ordenação por preço
-- [ ] CRUD completo de agendamentos com data, horário e status
-- [ ] `unique` em `data_evento` e validação no FormRequest
-- [ ] `calcularValorTotal()` e exibição do total na seleção de itens
-- [ ] `@csrf`, escaping Blade e consultas com bindings
-- [ ] Views Blade para todas as operações
+- [x] `composer.json` e configuração do Laravel
+- [x] Migrations: `contratantes`, `categorias`, `produtos`, `servicos`, `agendamentos` e tabelas pivô
+- [x] Models com `$fillable`, `$casts` e relacionamentos Eloquent
+- [x] `StatusAgendamento` em `app/Enums` e `CpfCnpjValido` em `app/Rules`
+- [x] FormRequests de contratantes, produtos, serviços e agendamentos
+- [x] Resource controllers com os sete métodos
+- [x] CRUD completo de contratantes
+- [x] Catálogo com filtro por categoria e ordenação por preço
+- [x] CRUD completo de agendamentos com data, horário e status
+- [x] `unique` em `data_evento` e validação no FormRequest
+- [x] `calcularValorTotal()` e exibição do total na seleção de itens
+- [x] `@csrf`, escaping Blade e consultas com bindings
+- [x] Views Blade para todas as operações
 
 ## 13. Roadmap
 
@@ -512,3 +512,104 @@ A aplicação fica disponível em `http://127.0.0.1:8000`.
 5. Implementar agendamento com unicidade de data e cálculo do valor total.
 6. Aplicar proteções CSRF, XSS e SQL injection.
 7. Refinar as views Blade e a experiência do usuário.
+
+## 14. Guia de arquivos e responsabilidades (backend)
+
+Esta seção descreve o papel de cada arquivo/pasta principal criado para o backend do sistema Villa Prime.
+
+### Raiz do projeto
+
+| Caminho | Função |
+| --- | --- |
+| `composer.json` / `composer.lock` | Definem dependências PHP/Laravel e versões travadas. |
+| `.env` / `.env.example` | Configurações de ambiente (app, banco, sessão, cache etc.). `.env` é local; `.env.example` é modelo. |
+| `artisan` | CLI do Laravel para comandos como `migrate`, `db:seed`, `make:*`, `serve`. |
+| `routes/web.php` | Registra as rotas web: redireciona `/` para catálogo e declara resources de contratantes, produtos, serviços, agendamentos e rota do catálogo. |
+| `database/database.sqlite` | Banco SQLite usado no ambiente local. |
+
+### Banco de dados (`database/`)
+
+| Caminho | Função |
+| --- | --- |
+| `migrations/0001_01_01_000000_create_users_table.php` | Tabelas padrão de usuários/sessões/reset de senha do Laravel. |
+| `migrations/0001_01_01_000001_create_cache_table.php` | Tabelas de cache/locks do Laravel. |
+| `migrations/0001_01_01_000002_create_jobs_table.php` | Tabelas de filas/jobs do Laravel. |
+| `migrations/2026_12_02_163543_create_categorias_table.php` | Cria `categorias` com `nome` e `slug` único. |
+| `migrations/2026_12_02_163543_create_contratantes_table.php` | Cria `contratantes` com dados do cliente, `cpf_cnpj` e `email` únicos, e `numero_convidados`. |
+| `migrations/2026_12_02_163551_create_produtos_table.php` | Cria `produtos` com categoria, preço, status, estoque e índice por categoria/status. |
+| `migrations/2026_12_02_163552_create_servicos_table.php` | Cria `servicos` com categoria, preço, status, duração e índice por categoria/status. |
+| `migrations/2026_12_02_163552_create_agendamentos_table.php` | Cria `agendamentos` com FK para contratante, `data_evento` única, horário, status e `valor_total`. |
+| `migrations/2026_12_02_163559_create_agendamento_produto_table.php` | Tabela pivô agendamento-produto: quantidade e `preco_unitario` no momento da contratação. |
+| `migrations/2026_12_02_163600_create_agendamento_servico_table.php` | Tabela pivô agendamento-serviço: quantidade e `preco_unitario` no momento da contratação. |
+| `seeders/CategoriaSeeder.php` | Popula categorias e itens iniciais do catálogo (serviços e produto de doces/lembranças). |
+| `seeders/DatabaseSeeder.php` | Orquestra seeders da aplicação, chamando `CategoriaSeeder`. |
+| `factories/*Factory.php` | Fábricas para testes/seed de dados de modelos. |
+
+### Domínio (`app/`)
+
+#### Enums
+
+| Caminho | Função |
+| --- | --- |
+| `app/Enums/StatusAgendamento.php` | Enum `StatusAgendamento` com valores persistidos (`pendente`, `confirmado`, `concluido`, `cancelado`) e `label()` para exibição amigável. |
+
+#### Models
+
+| Caminho | Função |
+| --- | --- |
+| `app/Models/Categoria.php` | Model de categoria; possui `hasMany` para produtos e serviços. |
+| `app/Models/Contratante.php` | Model do contratante; define campos preenchíveis, cast de convidados e `hasMany` agendamentos. |
+| `app/Models/Produto.php` | Model de produto; pertence a categoria, relaciona com agendamentos via pivô e faz cast de preço/estoque. |
+| `app/Models/Servico.php` | Model de serviço; pertence a categoria, relaciona com agendamentos via pivô e faz cast de preço/duração. |
+| `app/Models/Agendamento.php` | Model central do agendamento; relaciona contratante, produtos e serviços; faz cast de data/status/valor; contém `calcularValorTotal()` para somar itens do pivô no servidor. |
+
+#### Regras de validação
+
+| Caminho | Função |
+| --- | --- |
+| `app/Rules/CpfCnpjValido.php` | Regra customizada que valida formato e dígitos verificadores de CPF/CNPJ. |
+
+#### Form Requests (validação)
+
+| Caminho | Função |
+| --- | --- |
+| `app/Http/Requests/StoreContratanteRequest.php` | Valida criação de contratante: campos obrigatórios, CPF/CNPJ válido/único, e-mail único, telefone e convidados mínimos. |
+| `app/Http/Requests/UpdateContratanteRequest.php` | Mesmas regras do store, ignorando o próprio registro nas regras `unique`. |
+| `app/Http/Requests/StoreProdutoRequest.php` | Valida produto: nome, descrição, tipo `produto`, categoria existente, preço, status e estoque. |
+| `app/Http/Requests/UpdateProdutoRequest.php` | Validação de atualização de produto. |
+| `app/Http/Requests/StoreServicoRequest.php` | Valida serviço: nome, descrição, tipo `servico`, categoria existente, preço, status e duração. |
+| `app/Http/Requests/UpdateServicoRequest.php` | Validação de atualização de serviço. |
+| `app/Http/Requests/StoreAgendamentoRequest.php` | Valida agendamento: contratante existente, data única, horário, status enum, e itens selecionados com quantidade. |
+| `app/Http/Requests/UpdateAgendamentoRequest.php` | Mesmas regras do store, ignorando o próprio agendamento na unicidade de `data_evento`. |
+
+#### Controllers
+
+| Caminho | Função |
+| --- | --- |
+| `app/Http/Controllers/ContratanteController.php` | CRUD resource de contratantes; usa FormRequests e retorna views/redirects com mensagens. |
+| `app/Http/Controllers/ProdutoController.php` | CRUD resource de produtos (sem show), carrega categorias para formulários. |
+| `app/Http/Controllers/ServicoController.php` | CRUD resource de serviços (sem show), carrega categorias para formulários. |
+| `app/Http/Controllers/CatalogoController.php` | Lista produtos e serviços disponíveis, filtra por categoria e ordena por preço com direção mapeada (`asc/desc`) para evitar SQL injection. |
+| `app/Http/Controllers/AgendamentoController.php` | CRUD de agendamentos; carrega dados do formulário, sincroniza pivôs de produtos/serviços, recalcula `valor_total` no servidor dentro de transação. |
+
+### Views (`resources/views/`)
+
+As views Blade fornecem a interface mínima para operar o backend. Todas usam `@csrf` em formulários e escaping `{{ }}` para saída segura.
+
+| Caminho | Função |
+| --- | --- |
+| `layouts/app.blade.php` | Layout base, navegação, mensagens de sucesso/erro. |
+| `contratantes/*.blade.php` | Telas de listagem, criação, edição e detalhe de contratantes. |
+| `produtos/*.blade.php` | Telas de listagem, criação e edição de produtos. |
+| `servicos/*.blade.php` | Telas de listagem, criação e edição de serviços. |
+| `catalogo/index.blade.php` | Tela de catálogo com filtro por categoria e ordenação por preço. |
+| `agendamentos/*.blade.php` | Telas de listagem, criação, edição e detalhe de agendamentos, incluindo seleção de itens e total estimado no cliente. |
+
+### Observações de segurança e regra de negócio
+
+- **CSRF:** formulários Blade incluem `@csrf`; updates/deletes usam `@method(...)`.
+- **XSS:** saída usa `{{ ... }}` por padrão; não há uso de `{!! !!}` com dados de usuário.
+- **SQL Injection:** consultas usam Eloquent/Query Builder com bindings; ordenação do catálogo é mapeada para `asc/desc`.
+- **Regra de data única:** `agendamentos.data_evento` tem `unique` no banco e validação `Rule::unique(...)->ignore(...)` no FormRequest.
+- **Valor total:** calculado no servidor por `Agendamento::calcularValorTotal()` após sincronizar itens; o JS do formulário é apenas estimativa de UI.
+- **Itens indisponíveis:** catálogo e seleção de agendamento consideram apenas itens com `status = disponivel`.
